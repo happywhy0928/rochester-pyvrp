@@ -14,6 +14,7 @@ const COLORS = [
 ];
 const colorFor = (day) => COLORS[day % COLORS.length];
 const el = (id) => document.getElementById(id);
+const solveEndpoint = document.querySelector('meta[name="solver-api"]')?.content || "./api/solve";
 const form = el("settings");
 const solveButton = el("solve");
 const solveLabel = solveButton.querySelector("span");
@@ -354,7 +355,7 @@ async function runPlan() {
     progress.value = Math.min(settings.runtime, (performance.now() - openedAt) / 1000);
   }, 250);
   try {
-    const response = await fetch("./api/solve", {
+    const response = await fetch(solveEndpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ locations, settings }),

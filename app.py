@@ -5,11 +5,18 @@ from pathlib import Path
 from threading import BoundedSemaphore
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from solver import SolveRequest, solve
 
 app = FastAPI(title="Rochester Route Lab")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://rochester-route-lab.hwang161.chatgpt.site"],
+    allow_methods=["POST"],
+    allow_headers=["Content-Type"],
+)
 worker_slot = BoundedSemaphore(1)
 engine = {"name": "PyVRP", "version": version("pyvrp")}
 
