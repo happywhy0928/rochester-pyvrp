@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="Plan daily inspection routes for the OMG 411 Rochester routing exercise.">
+  <title>Rochester Route Lab | OMG 411</title>
+  <link rel="icon" href="./route-lab.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./vendor/leaflet.css">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./vendor/leaflet.js"></script>
+  <script defer src="./vendor/xlsx.full.min.js"></script>
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="frame topbar-inner">
+      <div class="brand"><img src="./route-lab.svg" alt="" width="34" height="34"><span>Route Lab</span></div>
+      <div class="topbar-actions">
+        <span class="course">OMG 411 <span aria-hidden="true">/</span> Lecture 4</span>
+        <button id="solve" class="solve-button" form="settings" type="submit" disabled>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8a1 1 0 0 1 1.5-.86l12 7.2a1 1 0 0 1 0 1.72l-12 7.2A1 1 0 0 1 7 19.2Z"/></svg>
+          <span>Solve routes</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="frame">
+    <header class="page-header">
+      <div>
+        <p class="kicker">Transportation planning</p>
+        <h1>Rochester Route Lab</h1>
+        <p>Plan hotel inspections with the Lecture 4 PyVRP model.</p>
+      </div>
+      <button id="guide-open" class="text-button guide-button" type="button">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.1a2.8 2.8 0 0 1 5.5.7c0 1.6-2.7 2-2.7 3.5M12 16.6h.01"/></svg>
+        How it works
+      </button>
+    </header>
+
+    <div class="workspace">
+      <form class="controls card" id="settings" aria-label="Route planner controls">
+        <section class="control-section">
+          <h2>Exercise presets</h2>
+          <div class="presets" aria-label="Exercise presets">
+            <button class="preset" data-preset="single" type="button" aria-pressed="false">
+              <span class="question">Q1–2</span><span><strong>Single-day route</strong><small>49 stops · 2 min on site</small></span>
+            </button>
+            <button class="preset" data-preset="routine" type="button" aria-pressed="true">
+              <span class="question">Q3</span><span><strong>Routine inspections</strong><small>Full dataset · 5 vehicles · 2 min on site</small></span>
+            </button>
+            <button class="preset" data-preset="routineTwo" type="button" aria-pressed="false">
+              <span class="question">Q3</span><span><strong>Try two vehicles</strong><small>Full dataset · 2 vehicles · 2 min on site</small></span>
+            </button>
+            <button class="preset" data-preset="detailed" type="button" aria-pressed="false">
+              <span class="question">Q4</span><span><strong>Detailed inspections</strong><small>Full dataset · 30 min on site</small></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="control-section">
+          <h2>Location data</h2>
+          <div class="dataset">
+            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+            <div><strong id="dataset-name">Rochester hotels</strong><small id="dataset-count">Loading locations…</small></div>
+          </div>
+          <button type="button" class="upload-button" id="file-open">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+            Upload Excel or CSV
+          </button>
+          <input id="location-file" type="file" accept=".xlsx,.csv" hidden>
+          <p class="dataset-links">
+            <a href="./location-template.xlsx" download>Excel template</a>
+            <button id="restore-data" class="text-button" type="button" hidden>Restore Rochester data</button>
+          </p>
+          <div class="input-grid location-settings">
+            <label for="location-limit">Limit locations <span><input id="location-limit" name="locationLimit" type="number" min="0" max="501" step="1" value="0" required><span>rows</span></span></label>
+            <button type="button" id="view-locations" class="upload-button" aria-pressed="false" disabled>View locations</button>
+          </div>
+          <p class="control-note">Includes the depot. Use 0 for all rows.</p>
+          <p class="error-message" id="import-error" role="alert" hidden></p>
+        </section>
+
+        <section class="control-section vehicle-settings">
+          <h2>Vehicle settings</h2>
+          <div class="input-grid">
+            <label for="max-days">Number of vehicles <span><input id="max-days" name="maxDays" type="number" min="1" max="500" step="1" value="5" required></span></label>
+            <label for="capacity">Vehicle capacity <span><input id="capacity" name="capacity" type="number" min="1" max="500" step="1" value="200" required><span>stops</span></span></label>
+          </div>
+          <p class="control-note">In this exercise, each vehicle route is one inspection day.</p>
+        </section>
+
+        <section class="control-section time-settings">
+          <h2>Time settings</h2>
+          <div class="input-grid">
+            <label for="service">Service per stop <span><input id="service" name="service" type="number" min="0" max="1440" step="1" value="2" required><span>min</span></span></label>
+            <label for="speed">Average speed <span><input id="speed" name="speed" type="number" min="1" max="200" step="any" value="30" required><span>mph</span></span></label>
+            <label for="start-time" class="wide-input">Start time <span><input id="start-time" name="startTime" type="time" value="09:00" required></span></label>
+          </div>
+          <fieldset class="time-window">
+            <legend>Duration from start</legend>
+            <div class="input-grid">
+              <label for="window-hours">Hours <span><input id="window-hours" name="windowHours" type="number" min="0" max="168" step="1" value="7" required><span>h</span></span></label>
+              <label for="window-minutes">Minutes <span><input id="window-minutes" name="windowMinutes" type="number" min="0" max="59" step="1" value="30" required><span>min</span></span></label>
+            </div>
+          </fieldset>
+          <p class="control-note window-summary" id="window-summary">7h 30m · 09:00–16:30</p>
+        </section>
+
+        <section class="control-section optimization-settings">
+          <h2>Optimization settings</h2>
+          <div class="input-grid">
+            <label for="max-runtime" class="wide-input">Max solving time <span><input id="max-runtime" name="maxRuntime" type="number" min="1" max="300" step="1" value="60" required><span>seconds</span></span></label>
+          </div>
+        </section>
+      </form>
+
+      <div class="results" id="results" aria-busy="true">
+        <div class="stats" aria-label="Result summary">
+          <div class="stat card"><span>Workdays</span><strong id="stat-days">–</strong><small id="stat-stops">Daily depot round trips</small></div>
+          <div class="stat card"><span>Total distance</span><strong id="stat-distance">–</strong><small>Estimated straight-line legs</small></div>
+          <div class="stat card">
+            <span>Total route time</span><strong id="stat-time">–</strong>
+            <small>Lecture method rounds each driving leg down to whole minutes.</small>
+            <small id="unrounded-time" hidden></small>
+          </div>
+        </div>
+
+        <section class="map-card card" aria-labelledby="map-heading">
+          <header class="section-head">
+            <div><h2 id="map-heading">Inspection map</h2><p id="map-caption">Each route starts and ends at the depot.</p></div>
+            <div class="map-actions">
+              <button type="button" id="show-routes" class="map-button" hidden>Show routes</button>
+              <button type="button" id="fit-map" class="map-button" title="Fit visible locations">
+              <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="2.5"/></svg>
+              Fit map
+              </button>
+            </div>
+          </header>
+          <div id="map" aria-label="Interactive map of inspection locations and daily routes"></div>
+          <div id="day-filters" class="day-filters" role="group" aria-label="Show routes by day"></div>
+        </section>
+
+        <p class="result-message" id="solve-message" role="status" aria-live="polite">Loading the Rochester dataset…</p>
+        <progress id="solve-progress" aria-label="Elapsed share of the solving time limit" hidden></progress>
+        <p class="error-message result-error" id="solve-error" role="alert" hidden></p>
+
+        <section class="routes-card card" aria-labelledby="routes-heading" id="daily-routes" hidden>
+          <header class="section-head">
+            <div><h2 id="routes-heading">Daily routes</h2><p id="route-table-caption">Select a day to see its stops in order.</p></div>
+            <div class="map-actions">
+              <button type="button" class="map-button" id="download-json">Download JSON</button>
+              <button type="button" class="map-button" id="download-map">Download map</button>
+            </div>
+          </header>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Route</th><th scope="col">Stops</th><th scope="col">Distance</th><th scope="col">Driving</th><th scope="col">On site</th><th scope="col">Total time</th><th scope="col">Returns</th></tr></thead>
+              <tbody id="route-rows"></tbody>
+            </table>
+          </div>
+          <section id="stop-panel" class="stop-panel" hidden aria-labelledby="stop-heading">
+            <h3 id="stop-heading"></h3>
+            <ol id="stop-list"></ol>
+          </section>
+        </section>
+
+        <section class="routes-card card" aria-labelledby="locations-heading" id="location-table" hidden>
+          <header class="section-head"><div><h2 id="locations-heading">Locations</h2><p>The first row is the depot. Select a name to locate it on the map.</p></div></header>
+          <div class="table-scroll location-scroll">
+            <table>
+              <thead><tr><th scope="col">Location</th><th scope="col">Address</th><th scope="col">Latitude</th><th scope="col">Longitude</th></tr></thead>
+              <tbody id="location-rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <span>OMG 411 Supply Chain Analytics · Week 3 · Problem 2.2</span>
+      <a href="./locations.csv" download>Download course CSV</a>
+    </footer>
+  </main>
+
+  <dialog id="guide" aria-labelledby="guide-heading">
+    <div class="guide-head"><h2 id="guide-heading">How it works</h2><form method="dialog"><button class="map-button" type="submit">Close</button></form></div>
+    <p>Start with a Lecture 4 preset, or import a <code>.xlsx</code> or <code>.csv</code> with the columns <code>name</code>, <code>address</code>, <code>latitude</code>, and <code>longitude</code>. The first data row is the depot. One row represents one stop, with up to 500 stops plus the depot.</p>
+    <p>Each route represents one workday. PyVRP searches for a low-distance plan within the time window, fleet size, and stop limit. Route order and mileage may vary with the library version and time spent searching.</p>
+    <p>The model uses straight-line distances and rounds each leg’s driving time down to a whole minute. Lines on the map show visit order.</p>
+    <p>The browser reads the file and sends the selected locations and settings to the PyVRP service when you solve. Map tiles are served by OpenStreetMap.</p>
+    <p><a href="https://github.com/yaronshap/VRP/blob/main/locations.csv" target="_blank" rel="noopener">Source of the Rochester dataset</a></p>
+  </dialog>
+</body>
+</html>
